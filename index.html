@@ -1,0 +1,199 @@
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Santavy StarClock — The 72 Logic</title>
+<style>
+  body { margin:0; height:100vh; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:monospace; overflow:hidden; color:#0ff; -webkit-font-smoothing: antialiased; }
+  #digital-top { background:rgba(0,0,0,0.9); padding:10px 30px; border-radius:40px; font-size:clamp(18px, 5vw, 32px); letter-spacing:2px; border:2px solid #0ff; box-shadow:0 0 25px rgba(0,255,255,0.4); margin-bottom:20px; z-index:100; }
+  .p-text { color: #fff; } .m-text { color: #ff0; text-shadow: 0 0 10px #ff0; } .n-text { color: #0f0; text-shadow: 0 0 10px #0f0; }
+  #container { position:relative; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #hierarchy-chart, #metric-key { position: fixed; top: 15px; color: rgba(0, 255, 255, 0.7); font-size: clamp(9px, 1.6vw, 13px); line-height: 1.5; pointer-events: none; background: rgba(0,0,0,0.6); padding: 10px 15px; border-radius: 5px; z-index: 150; }
+  #hierarchy-chart { left: 15px; border-left: 2px solid #0ff; text-align: left; }
+  #metric-key { right: 15px; border-right: 2px solid #0ff; text-align: right; }
+  .highlight { color: #ff0; font-weight: bold; } .earth-ref { color: #fff; font-weight: bold; }
+  .standard-ref { position: fixed; bottom: 15px; color: rgba(0, 255, 255, 0.4); font-size: 11px; letter-spacing: 1px; }
+  #ref-left { left: 15px; } #ref-right { right: 15px; }
+  #warp-tag { position: fixed; bottom: 60px; color: #ff0; font-size: 18px; border: 1px solid #ff0; padding: 5px 15px; display: none; box-shadow: 0 0 15px #ff0; }
+</style>
+</head>
+<body>
+
+<div id="warp-tag">TIME-LAPSE: 1000X SPEED</div>
+
+<div id="digital-top">
+  <span id="meridian-val">AM</span> | 
+  <span class="p-text">P:<span id="p-val">0</span></span> 
+  <span class="m-text">M:<span id="m-val">00</span></span> 
+  <span class="n-text">N:<span id="n-val">00</span></span>
+</div>
+
+<div id="hierarchy-chart">
+  <span class="highlight">72-DEGREE LOGIC</span><br>
+  1 Phase = 2.4 Hours<br>
+  <span class="highlight">1 Nova = 72 Minutes</span><br>
+  1 Moment = 1.44 Minutes<br>
+  1 Now = 0.864 Seconds
+</div>
+
+<div id="metric-key">
+  <span class="highlight">THE NOVA RATIO</span><br>
+  Star Angle: <span class="earth-ref">72°</span><br>
+  Half-Phase: <span class="earth-ref">72m</span><br>
+  Total Nows: <span class="earth-ref">100,000</span>
+</div>
+
+<div id="container"><canvas id="clock"></canvas></div>
+<div id="ref-left" class="standard-ref">TIME: --:--:--</div>
+<div id="ref-right" class="standard-ref">DATE: --/--/----</div>
+
+<script>
+const canvas = document.getElementById('clock'), ctx = canvas.getContext('2d');
+let BASE_SIZE = 850, SCALE, W, CX, CY, lastNow = 0, solarPulse = 0, cmePulse = 0, stars = [];
+let warpOffset = 0, isWarping = false, zenithFlare = 0;
+
+window.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'w') { isWarping = true; document.getElementById('warp-tag').style.display = 'block'; }});
+window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'w') { isWarping = false; document.getElementById('warp-tag').style.display = 'none'; }});
+
+function resize() {
+    const minSide = Math.min(window.innerWidth * 0.95, window.innerHeight * 0.68);
+    W = minSide; SCALE = W / BASE_SIZE; CX = CY = W / 2;
+    canvas.width = W; canvas.height = W;
+    stars = Array.from({length: 150}, () => ({
+        x: Math.random() * W, y: Math.random() * W,
+        size: Math.random() * 2 * SCALE, speed: 0.01 + Math.random() * 0.02, phase: Math.random() * Math.PI * 2
+    }));
+}
+window.addEventListener('resize', resize); resize();
+
+function getMetricTime() {
+    if (isWarping) warpOffset += (1000 / 60) * 99;
+    const now = new Date(Date.now() + warpOffset);
+    const hours = now.getHours();
+    const isPM = hours >= 12;
+    const secondsInDay = (hours * 3600) + (now.getMinutes() * 60) + now.getSeconds() + (now.getMilliseconds()/1000);
+    const totalNows = (secondsInDay / 86400) * 100000;
+    
+    if (Math.floor(totalNows) > Math.floor(lastNow)) solarPulse = 1.0;
+    if (Math.random() < 0.003) cmePulse = 1.0; 
+    
+    const sub = (totalNows % 10000) / 10000;
+    // Trigger Flare at precisely 72 minutes into the 144 minute phase
+    if (lastNow % 10000 < 5000 && (totalNows % 10000) >= 5000) zenithFlare = 1.0;
+
+    lastNow = totalNows;
+    
+    const pRaw = Math.floor(totalNows / 10000) % 10;
+    const pDisplay = pRaw + 1; 
+    const m = Math.floor((totalNows / 100) % 100);
+    const n = Math.floor(totalNows % 100);
+
+    document.getElementById('meridian-val').innerText = isPM ? "PM" : "AM";
+    document.getElementById('p-val').innerText = pDisplay; 
+    document.getElementById('m-val').innerText = m.toString().padStart(2,'0'); 
+    document.getElementById('n-val').innerText = n.toString().padStart(2,'0');
+    document.getElementById('ref-left').innerHTML = `TIME: ${now.toLocaleTimeString()}`;
+    document.getElementById('ref-right').innerHTML = `DATE: ${now.toLocaleDateString()}`;
+
+    return { pRaw, pDisplay, sub, m, n, isPM };
+}
+
+function getPhaseColor(p) {
+    const colors = [{r:255,g:220,b:100},{r:255,g:150,b:50},{r:0,g:255,b:150},{r:0,g:255,b:255},{r:0,g:150,b:255},{r:100,g:100,b:255},{r:150,g:0,b:255},{r:255,g:0,b:255},{r:255,g:50,b:100},{r:0,g:255,b:200}];
+    return colors[p % 10];
+}
+
+function drawHand(ang, len, col, val, lw) {
+    const x = CX + Math.cos(ang) * len * SCALE;
+    const y = CY + Math.sin(ang) * len * SCALE;
+    ctx.strokeStyle = col; ctx.lineWidth = lw * SCALE;
+    ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(x, y); ctx.stroke();
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.font = `bold ${22 * SCALE}px monospace`;
+    ctx.textAlign = "center"; ctx.fillText(val.toString().padStart(2, '0'), 0, -15 * SCALE); ctx.restore();
+}
+
+function draw() {
+    const mt = getMetricTime(); ctx.clearRect(0,0,W,W);
+    const starCol = mt.isPM ? "100, 150, 255" : "255, 220, 150";
+    stars.forEach(s => {
+        s.phase += s.speed; let alpha = 0.1 + (Math.abs(Math.sin(s.phase)) * 0.4);
+        ctx.fillStyle = `rgba(${starCol}, ${alpha})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); ctx.fill();
+    });
+    
+    const coreR = (40 + solarPulse * 15) * SCALE;
+    const grad = ctx.createRadialGradient(CX,CY,0,CX,CY,coreR);
+    if (!mt.isPM) { grad.addColorStop(0,'#fff'); grad.addColorStop(0.3,'#ffcc00'); grad.addColorStop(1,'transparent'); }
+    else { grad.addColorStop(0,'#fff'); grad.addColorStop(0.3,'#88ccff'); grad.addColorStop(1,'transparent'); }
+    
+    const pulseCol = mt.isPM ? "0, 150, 255" : "255, 100, 0";
+    if (solarPulse > 0) { ctx.strokeStyle = `rgba(${pulseCol}, ${solarPulse*0.3})`; ctx.lineWidth=2*SCALE; ctx.beginPath(); ctx.arc(CX,CY,(100+(1-solarPulse)*350)*SCALE,0,Math.PI*2); ctx.stroke(); solarPulse -= 0.03; }
+    if (cmePulse > 0) { ctx.strokeStyle = `rgba(255,255,255,${cmePulse*0.6})`; ctx.lineWidth=8*SCALE*cmePulse; ctx.beginPath(); ctx.arc(CX,CY,(50+(1-cmePulse)*800)*SCALE,0,Math.PI*2); ctx.stroke(); cmePulse -= 0.015; }
+
+    ctx.save(); ctx.translate(CX, CY);
+    const rotation = - ( (mt.pRaw % 5) * (Math.PI * 2 / 5) ) - ( mt.sub * (Math.PI * 2 / 5) );
+    ctx.rotate(rotation);
+    const col = getPhaseColor(mt.pRaw);
+    
+    const starPath = new Path2D();
+    for (let i = 0; i < 11; i++) { 
+        let r = (i % 2 === 0 ? 395 : 160) * SCALE; 
+        let angle = (i * Math.PI * 2 / 10) - Math.PI / 2; 
+        starPath.lineTo(Math.cos(angle) * r, Math.sin(angle) * r); 
+    }
+
+    ctx.fillStyle = `rgba(${col.r}, ${col.g}, ${col.b}, 0.15)`; ctx.fill(starPath);
+    
+    // ZENITH LINE (Equator)
+    ctx.strokeStyle = `rgba(${col.r}, ${col.g}, ${col.b}, 0.4)`;
+    ctx.setLineDash([5*SCALE, 5*SCALE]);
+    ctx.beginPath(); ctx.arc(0, 0, 197.5*SCALE, 0, Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // LIQUID FILL
+    ctx.save(); ctx.clip(starPath);
+    const fillRadius = 395 * mt.sub * SCALE;
+    const fillGrad = ctx.createRadialGradient(0,0,0,0,0,fillRadius);
+    fillGrad.addColorStop(0, `rgba(${col.r}, ${col.g}, ${col.b}, 0.8)`);
+    fillGrad.addColorStop(1, `rgba(${col.r}, ${col.g}, ${col.b}, 0.2)`);
+    ctx.fillStyle = fillGrad; ctx.beginPath(); ctx.arc(0, 0, fillRadius, 0, Math.PI*2); ctx.fill();
+    
+    if (zenithFlare > 0) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${zenithFlare})`;
+        ctx.lineWidth = 15 * zenithFlare * SCALE;
+        ctx.beginPath(); ctx.arc(0, 0, 197.5*SCALE, 0, Math.PI*2); ctx.stroke();
+        zenithFlare -= 0.04;
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = `rgba(255,255,255,0.4)`; ctx.lineWidth = 3*SCALE; ctx.stroke(starPath);
+    
+    for(let i=0; i<5; i++) {
+        const ang = (i * Math.PI * 2 / 5) - Math.PI/2 + (Math.PI/5);
+        ctx.save(); ctx.translate(Math.cos(ang)*260*SCALE, Math.sin(ang)*260*SCALE); ctx.rotate(-rotation); 
+        const num = mt.isPM ? (i + 6) : (i + 1);
+        ctx.fillStyle = (num === mt.pDisplay) ? "#ff0" : "rgba(255,255,255,0.25)"; 
+        ctx.font = `bold ${85*SCALE}px monospace`; ctx.textAlign = "center"; 
+        ctx.fillText(num, 0, 25*SCALE); ctx.restore();
+    }
+    ctx.restore();
+
+    for(let i=0; i<100; i++) {
+        const a = (i * Math.PI * 2 / 100) - Math.PI/2, isM = i % 10 === 0;
+        ctx.fillStyle = isM ? "#fff" : "rgba(255,255,255,0.2)"; ctx.beginPath(); ctx.arc(CX+Math.cos(a)*395*SCALE, CY+Math.sin(a)*395*SCALE, (isM?5:2)*SCALE, 0, Math.PI*2); ctx.fill();
+        if (isM) { ctx.save(); ctx.translate(CX+Math.cos(a)*425*SCALE, CY+Math.sin(a)*425*SCALE); ctx.fillStyle = "#0ff"; ctx.font = `${14*SCALE}px monospace`; ctx.textAlign = "center"; ctx.fillText(i, 0, 5*SCALE); ctx.restore(); }
+    }
+
+    ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(CX, CY, coreR, 0, Math.PI*2); ctx.fill();
+
+    drawHand((mt.m/100)*Math.PI*2 - Math.PI/2, 310, "#ff0", mt.m, 8);
+    drawHand((mt.n/100)*Math.PI*2 - Math.PI/2, 395, "#0f0", mt.n, 4);
+    
+    requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
